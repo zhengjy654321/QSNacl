@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
-    <item android:width="96dp" android:height="96dp" android:gravity="center">
-        <bitmap android:src="@drawable/splash_logo" android:gravity="fill" />
-    </item>
-</layer-list>
+<!-- 系统层的启动底色：纯白，紧接着显示 App 自己的开屏 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+</shape>

@@ -7,8 +7,15 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
+import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -32,6 +39,25 @@ public class MainActivity extends Activity {
     ValueCallback<Uri[]> fileCallback;
     boolean showingError = false;
 
+    // 开屏
+    View splash;
+    int pageProgress = 0;
+    long splashStart;
+    static final long SPLASH_MIN = 2000, SPLASH_MAX = 5000;
+    final Handler ui = new Handler(Looper.getMainLooper());
+
+    // 隐藏妙搭/豆包平台自动插入的右下角「AI 生成」角标
+    static final String HIDE_BADGE_JS =
+        "(function(){try{if(document.getElementById('qs-hide-wm'))return;"
+        + "var s=document.createElement('style');s.id='qs-hide-wm';"
+        + "s.textContent='[data-custom-element$=\"-watermark\"],[data-custom-element$=\"-watermark-mobile\"]"
+        + "{display:none!important;visibility:hidden!important;pointer-events:none!important}';"
+        + "(document.head||document.documentElement).appendChild(s);}catch(e){}})();";
+
+    void hideBadge() {
+        if (web != null) web.evaluateJavascript(HIDE_BADGE_JS, null);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -53,8 +79,82 @@ public class MainActivity extends Activity {
         setContentView(root);
         setupWebView();
 
+        // 内容延伸到状态栏下（开屏图铺满顶部），WebView 自己按 fitsSystemWindows 留出状态栏
+        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+
         if (state != null) web.restoreState(state);
         if (web.getUrl() == null) web.loadUrl(HOME);
+
+        if (state == null) showSplash();
+        else getWindow().setStatusBarColor(Color.WHITE);
+    }
+
+    int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    /** 上 3/4 躬行楼背景 + 诗句，下 1/4 白底 logo 与名称。 */
+    void showSplash() {
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        splashStart = SystemClock.uptimeMillis();
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(Color.WHITE);
+        box.setClickable(true);
+
+        FrameLayout top = new FrameLayout(this);
+        top.setClipChildren(true);
+        ImageView bg = new ImageView(this);
+        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bg.setImageResource(R.drawable.splash_bg);
+        ImageView text = new ImageView(this);
+        text.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        text.setImageResource(R.drawable.splash_text);
+        top.addView(bg, new FrameLayout.LayoutParams(-1, -1));
+        top.addView(text, new FrameLayout.LayoutParams(-1, -1));
+        box.addView(top, new LinearLayout.LayoutParams(-1, 0, 3f));
+
+        FrameLayout bottom = new FrameLayout(this);
+        ImageView brand = new ImageView(this);
+        brand.setAdjustViewBounds(true);
+        brand.setImageResource(R.drawable.splash_brand);
+        int bw = Math.min(dp(300), Math.round(getResources().getDisplayMetrics().widthPixels * 0.8f));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(bw, -2, Gravity.CENTER);
+        blp.bottomMargin = dp(12);
+        bottom.addView(brand, blp);
+        box.addView(bottom, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        addContentView(box, new ViewGroup.LayoutParams(-1, -1));
+        splash = box;
+
+        DecelerateInterpolator ease = new DecelerateInterpolator(2.2f);
+        bg.setAlpha(0f); bg.setScaleX(1.1f); bg.setScaleY(1.1f);
+        bg.animate().alpha(1f).setDuration(500).start();
+        bg.animate().scaleX(1f).scaleY(1f).setDuration(2600).setInterpolator(ease).start();
+        text.setAlpha(0f); text.setTranslationY(dp(28));
+        text.animate().alpha(1f).translationY(0).setStartDelay(350).setDuration(1000).setInterpolator(ease).start();
+        brand.setAlpha(0f); brand.setTranslationY(dp(18));
+        brand.animate().alpha(1f).translationY(0).setStartDelay(650).setDuration(900).setInterpolator(ease).start();
+
+        ui.postDelayed(this::maybeDismissSplash, SPLASH_MIN);
+    }
+
+    void maybeDismissSplash() {
+        if (splash == null) return;
+        long t = SystemClock.uptimeMillis() - splashStart;
+        if (pageProgress < 70 && t < SPLASH_MAX) {
+            ui.postDelayed(this::maybeDismissSplash, 100);
+            return;
+        }
+        final View v = splash;
+        splash = null;
+        getWindow().setStatusBarColor(Color.WHITE);
+        v.animate().alpha(0f).scaleX(1.04f).scaleY(1.04f).setDuration(420)
+            .setInterpolator(new DecelerateInterpolator())
+            .withEndAction(() -> ((ViewGroup) v.getParent()).removeView(v)).start();
     }
 
     void setupWebView() {
@@ -71,7 +171,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(true);
-        s.setUserAgentString(s.getUserAgentString() + " QSNACLApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " QSNACLApp/1.1");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -94,10 +194,17 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if (url != null && url.startsWith("http")) showingError = false;
+                hideBadge();
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                hideBadge();
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                hideBadge();
                 CookieManager.getInstance().flush();
             }
 
@@ -110,6 +217,8 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int p) {
+                pageProgress = Math.max(pageProgress, p);
+                if (p > 10) hideBadge();
                 progress.animate().cancel();
                 if (p >= 100) {
                     progress.setScaleX(1f);
