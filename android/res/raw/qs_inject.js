@@ -3,7 +3,7 @@
  * 2. 主题色换成棕黄系（只改颜色变量，网页结构不动）
  * 3. 底部导航改成圆角悬浮样式
  * 4. 学科标签重新配色，保证对比度（白字/白底文字均 ≥ 4.5:1）
- * 5. 图片预览里加「保存」按钮，长按图片可保存（由 App 原生代码 QSNative 完成下载和写入相册）
+ * 5. 图片预览里加「保存」按钮：在页面内取图（与页面加载图片的请求完全一致），交给 App 写入相册
  * 网页结构对不上时，选择器自然不生效，页面保持原样。
  */
 (function () {
@@ -69,14 +69,14 @@
     'border:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;font-weight:600;letter-spacing:.04em;',
     '-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-tap-highlight-color:transparent}',
     '.qs-save:active{background:rgba(0,0,0,.8)}',
-    '.qs-save svg{width:18px;height:18px}',
-    '[role="dialog"] img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}'
+    '.qs-save[disabled]{opacity:.7}',
+    '.qs-save svg{width:18px;height:18px}'
   ].join('');
 
   var SAVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>';
 
-  function hasNative() { return !!(window.QSNative && window.QSNative.saveImage); }
+  function hasNative() { return !!(window.QSNative && window.QSNative.saveImageData); }
 
   /** 预览弹窗：找到「关闭」按钮所在的容器，在旁边加「保存」按钮 */
   function addSaveButtons() {
@@ -90,40 +90,78 @@
       btn.className = 'qs-save';
       btn.setAttribute('aria-label', '保存图片');
       btn.innerHTML = SAVE_ICON + '<span>保存</span>';
-      btn.addEventListener('click', function (e) {
-        e.preventDefault(); e.stopPropagation();
-        var img = this.parentNode.querySelector('img');
-        if (img) window.QSNative.saveImage(img.currentSrc || img.src);
-      });
+      btn.addEventListener('click', onSaveClick);
       box.appendChild(btn);
     }
   }
 
-  /** 预览弹窗里长按图片：交给 App 弹出「保存图片」 */
-  var lp = null;
-  function lpCancel() { if (lp) { clearTimeout(lp.t); lp = null; } }
-  document.addEventListener('touchstart', function (e) {
-    lpCancel();
-    if (!hasNative() || e.touches.length !== 1) return;
-    var img = e.target && e.target.closest ? e.target.closest('[role="dialog"] img') : null;
-    if (!img) return;
-    var t = e.touches[0];
-    lp = { x: t.clientX, y: t.clientY, t: setTimeout(function () {
-      lp = null;
-      try { navigator.vibrate && navigator.vibrate(12); } catch (er) {}
-      window.QSNative.longPressImage(img.currentSrc || img.src);
-    }, 520) };
-  }, { capture: true, passive: true });
-  document.addEventListener('touchmove', function (e) {
-    if (!lp) return;
-    var t = e.touches[0];
-    if (e.touches.length !== 1 || Math.abs(t.clientX - lp.x) > 10 || Math.abs(t.clientY - lp.y) > 10) lpCancel();
-  }, { capture: true, passive: true });
-  document.addEventListener('touchend', lpCancel, { capture: true, passive: true });
-  document.addEventListener('touchcancel', lpCancel, { capture: true, passive: true });
-  document.addEventListener('contextmenu', function (e) {
-    if (e.target && e.target.closest && e.target.closest('[role="dialog"] img')) e.preventDefault();
-  }, true);
+  function onSaveClick(e) {
+    e.preventDefault(); e.stopPropagation();
+    var btn = this;
+    var img = btn.parentNode.querySelector('img');
+    if (!img || btn.disabled) return;
+    var label = btn.querySelector('span');
+    btn.disabled = true; label.textContent = '保存中…';
+    var done = function () { btn.disabled = false; label.textContent = '保存'; };
+    saveImg(img).then(done, done);
+  }
+
+  /** 服务器上存的那一版（去掉显示用的缩放压缩参数） */
+  function storedUrl(src) {
+    try { var u = new URL(src, location.href); u.searchParams.delete('x-tos-process'); return u.toString(); }
+    catch (e) { return src; }
+  }
+
+  function blobToDataUrl(b) {
+    return new Promise(function (ok, bad) {
+      var r = new FileReader();
+      r.onload = function () { ok(r.result); };
+      r.onerror = bad;
+      r.readAsDataURL(b);
+    });
+  }
+
+  /** 在页面里取图：带上登录信息，和网页自己加载图片的请求一样。必须真的是图片才算成功 */
+  function fetchImage(url) {
+    return fetch(url, { credentials: 'include' }).then(function (res) {
+      var type = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok || type.indexOf('image/') !== 0) throw new Error('not image: ' + res.status + ' ' + type);
+      return res.blob();
+    }).then(function (b) {
+      if (!b || b.size < 100) throw new Error('empty');
+      return blobToDataUrl(b);
+    });
+  }
+
+  /** 兜底：把屏幕上已经显示出来的这张画到画布上导出 */
+  function canvasImage(img) {
+    return new Promise(function (ok, bad) {
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) return bad(new Error('not loaded'));
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0);
+        ok(c.toDataURL('image/jpeg', 0.95));
+      } catch (e) { bad(e); }
+    });
+  }
+
+  function saveImg(img) {
+    var shown = img.currentSrc || img.src;
+    var stored = storedUrl(shown);
+    var errs = [];
+    var note = function (e) { errs.push(String(e && e.message || e)); throw e; };
+    return fetchImage(stored).catch(note)
+      .catch(function () { return stored === shown ? Promise.reject(0) : fetchImage(shown).catch(note); })
+      .catch(function () { return canvasImage(img).catch(note); })
+      .then(function (dataUrl) {
+        window.QSNative.saveImageData(dataUrl);
+      }, function () {
+        // 页面内都取不到时，交给 App 自己下载（并把原因带过去，失败时便于排查）
+        window.QSNative.saveImageNative(stored, shown, errs.join(' | ').slice(0, 300));
+      });
+  }
 
   var SUBJECT = {
     '语文': '#B83B3B', '数学': '#2F5DA8', '英语': '#0E7490', '物理': '#4F46A5', '化学': '#7E3FA0',

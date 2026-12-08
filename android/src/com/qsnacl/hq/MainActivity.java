@@ -2,7 +2,6 @@ package com.qsnacl.hq;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.pm.PackageManager;
@@ -57,7 +56,6 @@ public class MainActivity extends Activity {
     static final String HOME = "https://4ksgnmykjwhx3.doubaoapps.com/app/app_17kemez3sz1";
     static final int REQ_FILE = 1001;
     static final int REQ_STORAGE = 1002;
-    String pendingSaveUrl;   // 等待存储权限时暂存的图片地址（安卓 9 及以下）
 
     WebView web;
     FrameLayout root;
@@ -151,7 +149,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(true);
-        s.setUserAgentString(s.getUserAgentString() + " QSNACLApp/1.3");
+        s.setUserAgentString(s.getUserAgentString() + " QSNACLApp/1.4");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -271,14 +269,16 @@ public class MainActivity extends Activity {
 
     /** 网页里调用的原生接口：只在社区自己的页面上生效。 */
     class Bridge {
+        /** 页面已经取到的图片（data:image/...;base64,...），直接写入相册 */
         @JavascriptInterface
-        public void saveImage(String url) {
-            ui.post(() -> { if (onCommunityPage()) saveImageAsync(url); });
+        public void saveImageData(String dataUrl) {
+            ui.post(() -> { if (onCommunityPage()) withStorage(() -> saveDataAsync(dataUrl)); });
         }
 
+        /** 页面内取不到时的兜底：由 App 自己下载 */
         @JavascriptInterface
-        public void longPressImage(String url) {
-            ui.post(() -> { if (onCommunityPage()) showSaveSheet(url); });
+        public void saveImageNative(String stored, String shown, String pageError) {
+            ui.post(() -> { if (onCommunityPage()) withStorage(() -> saveNativeAsync(stored, shown, pageError)); });
         }
     }
 
@@ -289,96 +289,114 @@ public class MainActivity extends Activity {
         return "https".equals(p.getScheme()) && p.getHost() != null && p.getHost().endsWith(Uri.parse(HOME).getHost());
     }
 
-    void showSaveSheet(String url) {
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-            .setItems(new CharSequence[]{"保存图片到相册"}, (d, which) -> saveImageAsync(url))
-            .setNegativeButton("取消", null)
-            .show();
-    }
+    Runnable pendingSave;   // 等待存储权限时暂存（安卓 9 及以下）
 
-    void saveImageAsync(String url) {
-        if (url == null || url.isEmpty()) return;
+    void withStorage(Runnable r) {
         if (Build.VERSION.SDK_INT < 29
             && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            pendingSaveUrl = url;
+            pendingSave = r;
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
             return;
         }
-        toast("正在保存…");
+        r.run();
+    }
+
+    void saveDataAsync(String dataUrl) {
         new Thread(() -> {
-            boolean ok;
+            String err = null;
             try {
-                byte[] data = fetchImage(url);
-                ok = data != null && data.length > 0 && writeToGallery(data);
-            } catch (Exception e) {
-                ok = false;
+                int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+                if (comma < 0) err = "图片数据为空";
+                else {
+                    byte[] data = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+                    err = writeToGallery(data);
+                }
+            } catch (Throwable e) {
+                err = "写入相册出错：" + e.getClass().getSimpleName();
             }
-            final boolean done = ok;
-            ui.post(() -> toast(done ? "已保存到相册" : "保存失败，请稍后再试"));
+            reportSave(err);
         }).start();
     }
 
-    /** 下载图片：优先取原图（去掉压缩参数），失败再用页面上显示的那张。 */
-    byte[] fetchImage(String url) throws Exception {
-        if (url.startsWith("data:")) {
-            int comma = url.indexOf(',');
-            return Base64.decode(url.substring(comma + 1), Base64.DEFAULT);
-        }
-        String abs = url;
-        if (!abs.startsWith("http")) abs = new URL(new URL(web.getUrl()), url).toString();
-        String original = stripResize(abs);
-        byte[] d = null;
-        if (!original.equals(abs)) {
-            try { d = download(original); } catch (Exception ignored) { }
-        }
-        if (d == null) d = download(abs);
-        return d;
+    void saveNativeAsync(String stored, String shown, String pageError) {
+        new Thread(() -> {
+            String err;
+            try {
+                byte[] d = null;
+                StringBuilder why = new StringBuilder();
+                for (String u : new String[]{stored, shown}) {
+                    if (u == null || u.isEmpty()) continue;
+                    try {
+                        d = download(u);
+                        break;
+                    } catch (Exception e) {
+                        why.append(e.getMessage()).append("；");
+                    }
+                }
+                err = d == null ? "取不到图片（" + why + "页面：" + pageError + "）" : writeToGallery(d);
+            } catch (Throwable e) {
+                err = "保存出错：" + e.getClass().getSimpleName();
+            }
+            reportSave(err);
+        }).start();
     }
 
-    static String stripResize(String url) {
-        Uri u = Uri.parse(url);
-        if (u.getQueryParameter("x-tos-process") == null) return url;
-        Uri.Builder b = u.buildUpon().clearQuery();
-        for (String k : u.getQueryParameterNames()) {
-            if (k.equals("x-tos-process")) continue;
-            for (String v : u.getQueryParameters(k)) b.appendQueryParameter(k, v);
-        }
-        return b.build().toString();
+    void reportSave(String err) {
+        ui.post(() -> {
+            if (err == null) toast("已保存到相册（Pictures/QSNACL）");
+            else Toast.makeText(this, "保存失败：" + err, Toast.LENGTH_LONG).show();
+        });
     }
 
+    /** App 自己下载（兜底）：带上登录 Cookie；只有真的是图片才算成功。 */
     byte[] download(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(30000);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(60000);
         c.setInstanceFollowRedirects(true);
         String cookie = CookieManager.getInstance().getCookie(url);
         if (cookie != null) c.setRequestProperty("Cookie", cookie);
         c.setRequestProperty("User-Agent", web.getSettings().getUserAgentString());
-        c.setRequestProperty("Referer", HOME);
+        c.setRequestProperty("Referer", web.getUrl() != null ? web.getUrl() : HOME);
+        c.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
         try {
-            if (c.getResponseCode() / 100 != 2) return null;
-            String type = c.getContentType();
-            if (type != null && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) return null;
+            int code = c.getResponseCode();
+            if (code / 100 != 2) throw new Exception("HTTP " + code);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
             try (InputStream in = c.getInputStream()) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384];
                 int n;
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                return out.toByteArray();
             }
+            byte[] d = out.toByteArray();
+            if (!looksLikeImage(d)) {
+                String head = new String(d, 0, Math.min(d.length, 80), "UTF-8").replaceAll("\\s+", " ");
+                throw new Exception("返回的不是图片：" + head);
+            }
+            return d;
         } finally {
             c.disconnect();
         }
     }
 
-    /** 写入相册的「Pictures/QSNACL」。WebP 转成 JPG，方便在微信等地方转发。 */
-    boolean writeToGallery(byte[] data) throws Exception {
+    static boolean looksLikeImage(byte[] d) {
+        if (d == null || d.length < 12) return false;
+        if (isJpeg(d) || isPng(d) || isGif(d)) return true;
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(d, 0, d.length, o);
+        return o.outWidth > 0 && o.outHeight > 0;
+    }
+
+    /** 写入相册的「Pictures/QSNACL」。WebP 转成 JPG，方便在微信等地方转发。成功返回 null，失败返回原因。 */
+    String writeToGallery(byte[] data) throws Exception {
+        if (!looksLikeImage(data)) return "数据不是图片";
         String ext = "jpg", mime = "image/jpeg";
         if (isPng(data)) { ext = "png"; mime = "image/png"; }
         else if (isGif(data)) { ext = "gif"; mime = "image/gif"; }
         else if (!isJpeg(data)) {
             android.graphics.Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
-            if (bmp == null) return false;
+            if (bmp == null) return "图片无法解码";
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, o);
             bmp.recycle();
@@ -394,9 +412,9 @@ public class MainActivity extends Activity {
             v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/QSNACL");
             v.put(MediaStore.Images.Media.IS_PENDING, 1);
             Uri item = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
-            if (item == null) return false;
+            if (item == null) return "相册拒绝写入";
             try (OutputStream os = cr.openOutputStream(item)) {
-                if (os == null) return false;
+                if (os == null) return "相册拒绝写入";
                 os.write(data);
             } catch (Exception e) {
                 cr.delete(item, null, null);
@@ -405,15 +423,15 @@ public class MainActivity extends Activity {
             v.clear();
             v.put(MediaStore.Images.Media.IS_PENDING, 0);
             cr.update(item, v, null, null);
-            return true;
+            return null;
         }
         @SuppressWarnings("deprecation")
         File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "QSNACL");
-        if (!dir.exists() && !dir.mkdirs()) return false;
+        if (!dir.exists() && !dir.mkdirs()) return "无法创建相册文件夹";
         File f = new File(dir, name);
         try (FileOutputStream fo = new FileOutputStream(f)) { fo.write(data); }
         MediaScannerConnection.scanFile(this, new String[]{f.getAbsolutePath()}, new String[]{mime}, null);
-        return true;
+        return null;
     }
 
     static boolean isJpeg(byte[] d) { return d.length > 3 && (d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8; }
@@ -428,9 +446,9 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
         if (req != REQ_STORAGE) return;
-        String u = pendingSaveUrl;
-        pendingSaveUrl = null;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED && u != null) saveImageAsync(u);
+        Runnable r = pendingSave;
+        pendingSave = null;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED && r != null) r.run();
         else toast("需要存储权限才能保存图片");
     }
 
