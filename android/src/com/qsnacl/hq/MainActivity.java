@@ -267,18 +267,22 @@ public class MainActivity extends Activity {
 
     // =================== 保存图片 ===================
 
-    /** 网页里调用的原生接口：只在社区自己的页面上生效。 */
+    /**
+     * 网页里调用的原生接口：只在社区自己的页面上生效。
+     * 注意：这些方法在 JS 桥线程上被调用；凡是碰 WebView / 界面的操作一律 ui.post 回主线程。
+     * 后台线程里只做：网络下载、解码、写相册（都不碰 WebView）。
+     */
     class Bridge {
-        /** 页面已经取到的图片（data:image/...;base64,...），直接写入相册 */
+        /** 网页已经取到图片（data:image/...;base64,...）：直接写入相册 */
         @JavascriptInterface
-        public void saveImageData(String dataUrl) {
-            ui.post(() -> { if (onCommunityPage()) withStorage(() -> saveDataAsync(dataUrl)); });
+        public void saveImageData(String dataUrl, String how, String pageErrors) {
+            ui.post(() -> { if (onCommunityPage()) withStorage(() -> saveDataAsync(dataUrl, how)); });
         }
 
-        /** 页面内取不到时的兜底：由 App 自己下载 */
+        /** 网页里取不到：App 自己下载；再不行就截取屏幕上显示的图片 */
         @JavascriptInterface
-        public void saveImageNative(String stored, String shown, String pageError) {
-            ui.post(() -> { if (onCommunityPage()) withStorage(() -> saveNativeAsync(stored, shown, pageError)); });
+        public void saveImageNative(String stored, String shown, String pageErrors, String rect, String dpr) {
+            ui.post(() -> { if (onCommunityPage()) withStorage(() -> saveNativeThenCapture(stored, shown, pageErrors, rect, dpr)); });
         }
     }
 
@@ -301,63 +305,170 @@ public class MainActivity extends Activity {
         r.run();
     }
 
-    void saveDataAsync(String dataUrl) {
-        new Thread(() -> {
-            String err = null;
-            try {
-                int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
-                if (comma < 0) err = "图片数据为空";
-                else {
-                    byte[] data = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
-                    err = writeToGallery(data);
-                }
-            } catch (Throwable e) {
-                err = "写入相册出错：" + e.getClass().getSimpleName();
-            }
-            reportSave(err);
-        }).start();
-    }
-
-    void saveNativeAsync(String stored, String shown, String pageError) {
+    /** 第 1 步成功：网页给的图片数据 */
+    void saveDataAsync(String dataUrl, String how) {
         new Thread(() -> {
             String err;
             try {
-                byte[] d = null;
-                StringBuilder why = new StringBuilder();
-                for (String u : new String[]{stored, shown}) {
-                    if (u == null || u.isEmpty()) continue;
-                    try {
-                        d = download(u);
-                        break;
-                    } catch (Exception e) {
-                        why.append(e.getMessage()).append("；");
-                    }
-                }
-                err = d == null ? "取不到图片（" + why + "页面：" + pageError + "）" : writeToGallery(d);
+                int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+                if (comma < 0) err = "图片数据为空";
+                else err = writeToGallery(Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT));
             } catch (Throwable e) {
-                err = "保存出错：" + e.getClass().getSimpleName();
+                err = "写入相册出错：" + e;
             }
-            reportSave(err);
+            final String fe = err;
+            ui.post(() -> {
+                if (fe == null) toast("已保存到相册（" + how + "）");
+                else showSaveError("网页已取到图片，但写入相册失败：\n" + fe);
+            });
         }).start();
     }
 
-    void reportSave(String err) {
-        ui.post(() -> {
-            if (err == null) toast("已保存到相册（Pictures/QSNACL）");
-            else Toast.makeText(this, "保存失败：" + err, Toast.LENGTH_LONG).show();
-        });
+    /** 第 2 步：App 自己下载（带登录 Cookie）；失败则第 3 步：截取屏幕上的图片。 */
+    void saveNativeThenCapture(String stored, String shown, String pageErrors, String rect, String dpr) {
+        // 以下几样必须在主线程读取，再交给后台线程使用
+        final String ua = web.getSettings().getUserAgentString();
+        final String referer = web.getUrl() != null ? web.getUrl() : HOME;
+        final String cookieStored = stored == null ? null : CookieManager.getInstance().getCookie(stored);
+        final String cookieShown = shown == null ? null : CookieManager.getInstance().getCookie(shown);
+        new Thread(() -> {
+            StringBuilder log = new StringBuilder();
+            if (pageErrors != null && !pageErrors.isEmpty()) log.append(pageErrors).append('\n');
+            byte[] d = null;
+            String how = null;
+            String[][] tries = {{stored, cookieStored, "App下载服务器版"}, {shown, cookieShown, "App下载预览版"}};
+            for (String[] t : tries) {
+                if (t[0] == null || t[0].isEmpty() || (t == tries[1] && t[0].equals(stored))) continue;
+                try {
+                    d = download(t[0], t[1], ua, referer);
+                    how = t[2];
+                    break;
+                } catch (Throwable e) {
+                    log.append(t[2]).append("：").append(e.getMessage()).append('\n');
+                }
+            }
+            String err = null;
+            if (d != null) {
+                try {
+                    err = writeToGallery(d);
+                } catch (Throwable e) {
+                    err = "写入相册出错：" + e;
+                }
+                if (err == null) {
+                    final String fh = how;
+                    ui.post(() -> toast("已保存到相册（" + fh + "）"));
+                    return;
+                }
+                log.append("写入相册：").append(err).append('\n');
+            }
+            final String flog = log.toString();
+            ui.post(() -> captureShown(rect, dpr, flog));
+        }).start();
     }
 
-    /** App 自己下载（兜底）：带上登录 Cookie；只有真的是图片才算成功。 */
-    byte[] download(String url) throws Exception {
+    /** 第 3 步：把屏幕上正在显示的那张图截下来（不经过任何服务器）。 */
+    void captureShown(String rect, String dprStr, String log) {
+        float[] r;
+        float dpr;
+        try {
+            String[] p = rect.split(",");
+            r = new float[]{Float.parseFloat(p[0]), Float.parseFloat(p[1]), Float.parseFloat(p[2]), Float.parseFloat(p[3])};
+            dpr = Float.parseFloat(dprStr);
+        } catch (Throwable e) {
+            showSaveError(log + "屏幕截取：图片位置无效（" + rect + "）");
+            return;
+        }
+        // 先隐藏预览上的按钮和页码，等页面重绘后再截
+        web.evaluateJavascript("document.documentElement.classList.add('qs-capturing')", null);
+        ui.postDelayed(() -> {
+            int[] loc = new int[2];
+            web.getLocationInWindow(loc);
+            int left = Math.max(0, Math.round(r[0] * dpr));
+            int top = Math.max(0, Math.round(r[1] * dpr));
+            int right = Math.min(web.getWidth(), Math.round((r[0] + r[2]) * dpr));
+            int bottom = Math.min(web.getHeight(), Math.round((r[1] + r[3]) * dpr));
+            if (right - left < 8 || bottom - top < 8) {
+                endCapture();
+                showSaveError(log + "屏幕截取：图片不在屏幕上");
+                return;
+            }
+            final android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(right - left, bottom - top, android.graphics.Bitmap.Config.ARGB_8888);
+            if (Build.VERSION.SDK_INT >= 26) {
+                android.graphics.Rect src = new android.graphics.Rect(loc[0] + left, loc[1] + top, loc[0] + right, loc[1] + bottom);
+                try {
+                    android.view.PixelCopy.request(getWindow(), src, bmp, result -> {
+                        endCapture();
+                        if (result == android.view.PixelCopy.SUCCESS) saveBitmapAsync(bmp, log);
+                        else showSaveError(log + "屏幕截取：失败（代码 " + result + "）");
+                    }, ui);
+                } catch (Throwable e) {
+                    endCapture();
+                    showSaveError(log + "屏幕截取：" + e);
+                }
+            } else {
+                try {
+                    android.graphics.Canvas c = new android.graphics.Canvas(bmp);
+                    c.translate(-left, -top);
+                    web.draw(c);
+                    endCapture();
+                    saveBitmapAsync(bmp, log);
+                } catch (Throwable e) {
+                    endCapture();
+                    showSaveError(log + "屏幕截取：" + e);
+                }
+            }
+        }, 180);
+    }
+
+    void endCapture() {
+        web.evaluateJavascript("document.documentElement.classList.remove('qs-capturing')", null);
+    }
+
+    void saveBitmapAsync(android.graphics.Bitmap bmp, String log) {
+        new Thread(() -> {
+            String err;
+            try {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, o);
+                bmp.recycle();
+                err = writeToGallery(o.toByteArray());
+            } catch (Throwable e) {
+                err = e.toString();
+            }
+            final String fe = err;
+            ui.post(() -> {
+                if (fe == null) toast("已保存到相册（屏幕截取，清晰度同屏幕显示）");
+                else showSaveError(log + "屏幕截取后写入相册：" + fe);
+            });
+        }).start();
+    }
+
+    /** 全部失败：弹出完整的失败原因（可选中复制），不再用会被截断的小提示。 */
+    void showSaveError(String detail) {
+        if (isFinishing()) return;
+        android.widget.TextView tv = new android.widget.TextView(this);
+        tv.setText(detail.trim());
+        tv.setTextIsSelectable(true);
+        tv.setTextSize(13);
+        tv.setPadding(dp(22), dp(10), dp(22), dp(4));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle("保存失败")
+            .setView(sv)
+            .setPositiveButton("知道了", null)
+            .show();
+    }
+
+    /** App 自己下载：只在后台线程调用；所需的 Cookie / UA / Referer 由主线程事先取好传进来。 */
+    static byte[] download(String url, String cookie, String ua, String referer) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(20000);
         c.setReadTimeout(60000);
         c.setInstanceFollowRedirects(true);
-        String cookie = CookieManager.getInstance().getCookie(url);
         if (cookie != null) c.setRequestProperty("Cookie", cookie);
-        c.setRequestProperty("User-Agent", web.getSettings().getUserAgentString());
-        c.setRequestProperty("Referer", web.getUrl() != null ? web.getUrl() : HOME);
+        if (ua != null) c.setRequestProperty("User-Agent", ua);
+        if (referer != null) c.setRequestProperty("Referer", referer);
         c.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
         try {
             int code = c.getResponseCode();
@@ -370,8 +481,8 @@ public class MainActivity extends Activity {
             }
             byte[] d = out.toByteArray();
             if (!looksLikeImage(d)) {
-                String head = new String(d, 0, Math.min(d.length, 80), "UTF-8").replaceAll("\\s+", " ");
-                throw new Exception("返回的不是图片：" + head);
+                String head = new String(d, 0, Math.min(d.length, 120), "UTF-8").replaceAll("\\s+", " ");
+                throw new Exception("返回的不是图片（" + c.getContentType() + "）：" + head);
             }
             return d;
         } finally {

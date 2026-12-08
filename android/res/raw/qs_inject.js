@@ -70,7 +70,9 @@
     '-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-tap-highlight-color:transparent}',
     '.qs-save:active{background:rgba(0,0,0,.8)}',
     '.qs-save[disabled]{opacity:.7}',
-    '.qs-save svg{width:18px;height:18px}'
+    '.qs-save svg{width:18px;height:18px}',
+    /* App 截取屏幕上的图片时，暂时隐藏预览上的按钮和页码 */
+    'html.qs-capturing [role="dialog"] button,html.qs-capturing [role="dialog"] .rounded-full.bg-black\\/60{visibility:hidden!important}'
   ].join('');
 
   var SAVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
@@ -147,20 +149,38 @@
     });
   }
 
+  /** 图片在屏幕上实际显示的区域（去掉 object-contain 留出的空边），单位：网页像素 */
+  function shownRect(img) {
+    var r = img.getBoundingClientRect();
+    var nw = img.naturalWidth, nh = img.naturalHeight;
+    var x = r.left, y = r.top, w = r.width, h = r.height;
+    if (nw && nh && w && h) {
+      var s = Math.min(w / nw, h / nh);
+      var cw = nw * s, ch = nh * s;
+      x += (w - cw) / 2; y += (h - ch) / 2; w = cw; h = ch;
+    }
+    return [x, y, w, h].map(function (v) { return Math.round(v * 100) / 100; }).join(',');
+  }
+
   function saveImg(img) {
     var shown = img.currentSrc || img.src;
     var stored = storedUrl(shown);
     var errs = [];
-    var note = function (e) { errs.push(String(e && e.message || e)); throw e; };
-    return fetchImage(stored).catch(note)
-      .catch(function () { return stored === shown ? Promise.reject(0) : fetchImage(shown).catch(note); })
-      .catch(function () { return canvasImage(img).catch(note); })
-      .then(function (dataUrl) {
-        window.QSNative.saveImageData(dataUrl);
-      }, function () {
-        // 页面内都取不到时，交给 App 自己下载（并把原因带过去，失败时便于排查）
-        window.QSNative.saveImageNative(stored, shown, errs.join(' | ').slice(0, 300));
-      });
+    var step = function (name, fn) {
+      return function () {
+        return fn().then(function (d) { return { data: d, how: name }; },
+          function (e) { errs.push(name + '：' + String(e && e.message || e)); throw e; });
+      };
+    };
+    var tryStored = step('网页取服务器版', function () { return fetchImage(stored); });
+    var tryShown = step('网页取预览版', function () { return stored === shown ? Promise.reject('同上') : fetchImage(shown); });
+    var tryCanvas = step('网页导出画面', function () { return canvasImage(img); });
+    return tryStored().catch(tryShown).catch(tryCanvas).then(function (r) {
+      window.QSNative.saveImageData(r.data, r.how, errs.join('\n'));
+    }, function () {
+      // 网页里都拿不到：交给 App 自己下载，再不行就截取屏幕上显示的这张
+      window.QSNative.saveImageNative(stored, shown, errs.join('\n'), shownRect(img), String(window.devicePixelRatio || 1));
+    });
   }
 
   var SUBJECT = {
