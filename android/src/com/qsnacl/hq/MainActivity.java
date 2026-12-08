@@ -4,29 +4,35 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
 import android.view.Gravity;
-import android.view.animation.DecelerateInterpolator;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 /** QSNACL 总部：把社区网页套进一个全屏 WebView。 */
 public class MainActivity extends Activity {
@@ -35,34 +41,36 @@ public class MainActivity extends Activity {
     static final int REQ_FILE = 1001;
 
     WebView web;
+    FrameLayout root;
+    WebView errorView;               // 错误页：盖在社区上面，社区在下面悄悄重试
     View progress;
     ValueCallback<Uri[]> fileCallback;
-    boolean showingError = false;
-
-    // 开屏
-    View splash;
-    int pageProgress = 0;
-    long splashStart;
-    static final long SPLASH_MIN = 2000, SPLASH_MAX = 5000;
     final Handler ui = new Handler(Looper.getMainLooper());
 
-    // 隐藏妙搭/豆包平台自动插入的右下角「AI 生成」角标
-    static final String HIDE_BADGE_JS =
-        "(function(){try{if(document.getElementById('qs-hide-wm'))return;"
-        + "var s=document.createElement('style');s.id='qs-hide-wm';"
-        + "s.textContent='[data-custom-element$=\"-watermark\"],[data-custom-element$=\"-watermark-mobile\"]"
-        + "{display:none!important;visibility:hidden!important;pointer-events:none!important}';"
-        + "(document.head||document.documentElement).appendChild(s);}catch(e){}})();";
+    // ---- 加载状态与自动重试 ----
+    boolean showingError = false;   // 正在显示「暂时连不上社区」页
+    boolean loadFailed = false;     // 本次主页面加载是否失败
+    boolean pageReady = false;      // 社区页面是否真正加载成功过
+    int retries = 0;
+    static final long[] RETRY_DELAYS = {1000, 2000, 3000, 5000};   // 静默重试间隔
+    static final long ERROR_RETRY_EVERY = 6000;                      // 错误页上的自动重试间隔
+    final Runnable reloadHome = () -> { if (web != null) web.loadUrl(HOME); };
 
-    void hideBadge() {
-        if (web != null) web.evaluateJavascript(HIDE_BADGE_JS, null);
-    }
+    // ---- 开屏 ----
+    FrameLayout splash;
+    long splashStart;
+    static final long SPLASH_MIN = 2600, SPLASH_MAX = 16000, SPLASH_AFTER_READY = 500;
+    long readyAt = 0;
+
+    // 注入社区网页的样式脚本（res/raw/qs_inject.js）
+    String injectJs = "";
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        injectJs = readRaw(R.raw.qs_inject);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setFitsSystemWindows(true);
         root.setBackgroundColor(Color.WHITE);
 
@@ -73,13 +81,12 @@ public class MainActivity extends Activity {
         progress.setBackgroundColor(0xFFC9A46C);
         progress.setPivotX(0);
         progress.setScaleX(0);
-        int h = Math.round(3 * getResources().getDisplayMetrics().density);
-        root.addView(progress, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h, Gravity.TOP));
+        root.addView(progress, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
 
         setContentView(root);
         setupWebView();
 
-        // 内容延伸到状态栏下（开屏图铺满顶部），WebView 自己按 fitsSystemWindows 留出状态栏
+        // 内容延伸到状态栏下（开屏图铺满顶部），WebView 按 fitsSystemWindows 留出状态栏
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         getWindow().getDecorView().setSystemUiVisibility(flags);
@@ -91,70 +98,24 @@ public class MainActivity extends Activity {
         else getWindow().setStatusBarColor(Color.WHITE);
     }
 
+    String readRaw(int id) {
+        try (InputStream in = getResources().openRawResource(id)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    void inject() {
+        if (web != null && !injectJs.isEmpty()) web.evaluateJavascript(injectJs, null);
+    }
+
     int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    /** 上 3/4 躬行楼背景 + 诗句，下 1/4 白底 logo 与名称。 */
-    void showSplash() {
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        splashStart = SystemClock.uptimeMillis();
-
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundColor(Color.WHITE);
-        box.setClickable(true);
-
-        FrameLayout top = new FrameLayout(this);
-        top.setClipChildren(true);
-        ImageView bg = new ImageView(this);
-        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        bg.setImageResource(R.drawable.splash_bg);
-        ImageView text = new ImageView(this);
-        text.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        text.setImageResource(R.drawable.splash_text);
-        top.addView(bg, new FrameLayout.LayoutParams(-1, -1));
-        top.addView(text, new FrameLayout.LayoutParams(-1, -1));
-        box.addView(top, new LinearLayout.LayoutParams(-1, 0, 3f));
-
-        FrameLayout bottom = new FrameLayout(this);
-        ImageView brand = new ImageView(this);
-        brand.setAdjustViewBounds(true);
-        brand.setImageResource(R.drawable.splash_brand);
-        int bw = Math.min(dp(300), Math.round(getResources().getDisplayMetrics().widthPixels * 0.8f));
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(bw, -2, Gravity.CENTER);
-        blp.bottomMargin = dp(12);
-        bottom.addView(brand, blp);
-        box.addView(bottom, new LinearLayout.LayoutParams(-1, 0, 1f));
-
-        addContentView(box, new ViewGroup.LayoutParams(-1, -1));
-        splash = box;
-
-        DecelerateInterpolator ease = new DecelerateInterpolator(2.2f);
-        bg.setAlpha(0f); bg.setScaleX(1.1f); bg.setScaleY(1.1f);
-        bg.animate().alpha(1f).setDuration(500).start();
-        bg.animate().scaleX(1f).scaleY(1f).setDuration(2600).setInterpolator(ease).start();
-        text.setAlpha(0f); text.setTranslationY(dp(28));
-        text.animate().alpha(1f).translationY(0).setStartDelay(350).setDuration(1000).setInterpolator(ease).start();
-        brand.setAlpha(0f); brand.setTranslationY(dp(18));
-        brand.animate().alpha(1f).translationY(0).setStartDelay(650).setDuration(900).setInterpolator(ease).start();
-
-        ui.postDelayed(this::maybeDismissSplash, SPLASH_MIN);
-    }
-
-    void maybeDismissSplash() {
-        if (splash == null) return;
-        long t = SystemClock.uptimeMillis() - splashStart;
-        if (pageProgress < 70 && t < SPLASH_MAX) {
-            ui.postDelayed(this::maybeDismissSplash, 100);
-            return;
-        }
-        final View v = splash;
-        splash = null;
-        getWindow().setStatusBarColor(Color.WHITE);
-        v.animate().alpha(0f).scaleX(1.04f).scaleY(1.04f).setDuration(420)
-            .setInterpolator(new DecelerateInterpolator())
-            .withEndAction(() -> ((ViewGroup) v.getParent()).removeView(v)).start();
     }
 
     void setupWebView() {
@@ -171,7 +132,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(true);
-        s.setUserAgentString(s.getUserAgentString() + " QSNACLApp/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " QSNACLApp/1.2");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -192,33 +153,47 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                if (url != null && url.startsWith("http")) showingError = false;
-                hideBadge();
+            public void onPageStarted(WebView view, String url, Bitmap icon) {
+                if (url != null && url.startsWith("http")) loadFailed = false;
+                inject();
             }
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
-                hideBadge();
+                inject();
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                hideBadge();
                 CookieManager.getInstance().flush();
+                if (url == null || !url.startsWith("http")) return;
+                if (loadFailed) return;
+                inject();
+                retries = 0;
+                ui.removeCallbacks(reloadHome);
+                hideError();
+                if (!pageReady) {
+                    pageReady = true;
+                    readyAt = SystemClock.uptimeMillis();
+                }
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                if (req.isForMainFrame()) showError();
+                if (req.isForMainFrame()) onMainFrameFailed();
+            }
+
+            // 妙搭容器回收、网关错误时，主页面会返回 5xx：同样按失败处理并重试
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse res) {
+                if (req.isForMainFrame() && res != null && res.getStatusCode() >= 500) onMainFrameFailed();
             }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int p) {
-                pageProgress = Math.max(pageProgress, p);
-                if (p > 10) hideBadge();
+                if (p > 10) inject();
                 progress.animate().cancel();
                 if (p >= 100) {
                     progress.setScaleX(1f);
@@ -272,6 +247,18 @@ public class MainActivity extends Activity {
         web.setDownloadListener((url, ua, cd, mime, len) -> openExternal(Uri.parse(url)));
     }
 
+    /** 主页面加载失败：先静默重试几次；都失败了且开屏已结束，才显示错误页（错误页上继续定时重试）。 */
+    void onMainFrameFailed() {
+        loadFailed = true;
+        ui.removeCallbacks(reloadHome);
+        if (retries < RETRY_DELAYS.length) {
+            ui.postDelayed(reloadHome, RETRY_DELAYS[retries++]);
+            return;
+        }
+        if (splash == null) showError();
+        ui.postDelayed(reloadHome, ERROR_RETRY_EVERY);
+    }
+
     /** 返回 true 表示已由 App 处理（不在 WebView 里加载）。 */
     boolean handleUrl(String url) {
         if (url == null) return false;
@@ -308,6 +295,7 @@ public class MainActivity extends Activity {
     }
 
     void showError() {
+        if (errorView != null) return;
         showingError = true;
         String html = "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;"
@@ -315,12 +303,129 @@ public class MainActivity extends Activity {
             + "h1{font-size:22px;margin:24px 0 10px;letter-spacing:2px}p{font-size:14px;line-height:1.9;color:#5A4732;margin:0}"
             + "a{margin-top:28px;display:inline-block;padding:13px 38px;border-radius:999px;background:#C9A46C;color:#2A1F14;"
             + "font-weight:bold;text-decoration:none;letter-spacing:3px}"
+            + ".t{margin-top:16px;font-size:12px;color:#8B7558}"
             + ".l{width:72px;height:72px;border-radius:18px;background:#2A1F14;display:flex;align-items:center;justify-content:center;font-size:30px;color:#C9A46C}</style></head>"
             + "<body><div class='l'>Q</div><h1>暂时连不上社区</h1>"
-            + "<p>可能是网络不稳定，或部署节点遭遇 DNS 污染；<br>也可能是服务器正在维护。稍后再试试。</p>"
-            + "<a href='" + HOME + "'>重新加载</a></body></html>";
-        web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+            + "<p>可能是网络不稳定，或部署节点遭遇 DNS 污染；<br>也可能是服务器正在维护。</p>"
+            + "<a href='" + HOME + "'>重新加载</a><div class='t'>正在自动重试…</div></body></html>";
+        errorView = new WebView(this);
+        errorView.setBackgroundColor(0xFFF6EFE2);
+        errorView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                retryNow();   // 点「重新加载」
+                return true;
+            }
+        });
+        errorView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+        root.addView(errorView, root.indexOfChild(progress), new FrameLayout.LayoutParams(-1, -1));
     }
+
+    void hideError() {
+        showingError = false;
+        if (errorView == null) return;
+        final WebView v = errorView;
+        errorView = null;
+        v.animate().alpha(0f).setDuration(250).withEndAction(() -> { root.removeView(v); v.destroy(); }).start();
+    }
+
+    void retryNow() {
+        ui.removeCallbacks(reloadHome);
+        ui.post(reloadHome);
+    }
+
+    // =================== 开屏 ===================
+
+    boolean isLandscape() {
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    /** 竖屏：上 3/4 躬行楼 + 诗句，下 1/4 白底名称；横屏：左 2/3 图，右 1/3 白底名称。 */
+    void showSplash() {
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        splashStart = SystemClock.uptimeMillis();
+        splash = new FrameLayout(this);
+        splash.setBackgroundColor(Color.WHITE);
+        splash.setClickable(true);
+        addContentView(splash, new ViewGroup.LayoutParams(-1, -1));
+        buildSplash(true);
+        ui.postDelayed(this::maybeDismissSplash, SPLASH_MIN);
+    }
+
+    void buildSplash(boolean animate) {
+        splash.removeAllViews();
+        boolean land = isLandscape();
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(land ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+
+        FrameLayout art = new FrameLayout(this);
+        ImageView bg = new ImageView(this);
+        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bg.setImageResource(land ? R.drawable.splash_bg_land : R.drawable.splash_bg);
+        ImageView text = new ImageView(this);
+        text.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        text.setImageResource(land ? R.drawable.splash_text_land : R.drawable.splash_text);
+        art.addView(bg, new FrameLayout.LayoutParams(-1, -1));
+        art.addView(text, new FrameLayout.LayoutParams(-1, -1));
+
+        FrameLayout brandBox = new FrameLayout(this);
+        ImageView brand = new ImageView(this);
+        brand.setAdjustViewBounds(true);
+        brand.setImageResource(R.drawable.splash_brand);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int bw = land ? Math.min(dp(320), Math.round(screenW / 3f * 0.82f))
+                      : Math.min(dp(300), Math.round(screenW * 0.8f));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(bw, -2, Gravity.CENTER);
+        if (!land) blp.bottomMargin = dp(12);
+        brandBox.addView(brand, blp);
+
+        if (land) {
+            box.addView(art, new LinearLayout.LayoutParams(0, -1, 2f));
+            box.addView(brandBox, new LinearLayout.LayoutParams(0, -1, 1f));
+        } else {
+            box.addView(art, new LinearLayout.LayoutParams(-1, 0, 3f));
+            box.addView(brandBox, new LinearLayout.LayoutParams(-1, 0, 1f));
+        }
+        splash.addView(box, new FrameLayout.LayoutParams(-1, -1));
+
+        if (!animate) return;
+        DecelerateInterpolator ease = new DecelerateInterpolator(2.2f);
+        bg.setAlpha(0f); bg.setScaleX(1.1f); bg.setScaleY(1.1f);
+        bg.animate().alpha(1f).setDuration(500).start();
+        bg.animate().scaleX(1f).scaleY(1f).setDuration(3200).setInterpolator(ease).start();
+        text.setAlpha(0f); text.setTranslationY(dp(28));
+        text.animate().alpha(1f).translationY(0).setStartDelay(350).setDuration(1000).setInterpolator(ease).start();
+        brand.setAlpha(0f); brand.setTranslationY(dp(18));
+        brand.animate().alpha(1f).translationY(0).setStartDelay(650).setDuration(900).setInterpolator(ease).start();
+    }
+
+    /** 社区真正加载完成（再多等一小会儿让页面渲染）才揭开；网络很差时最多等 SPLASH_MAX。 */
+    void maybeDismissSplash() {
+        if (splash == null) return;
+        long now = SystemClock.uptimeMillis();
+        boolean ready = pageReady && now - readyAt >= SPLASH_AFTER_READY;
+        if (!ready && now - splashStart < SPLASH_MAX) {
+            ui.postDelayed(this::maybeDismissSplash, 150);
+            return;
+        }
+        final View v = splash;
+        splash = null;
+        getWindow().setStatusBarColor(Color.WHITE);
+        // 开屏结束时仍未连上：显示错误页（后台继续自动重试）
+        if (!pageReady && loadFailed && retries >= RETRY_DELAYS.length) showError();
+        v.animate().alpha(0f).scaleX(1.04f).scaleY(1.04f).setDuration(420)
+            .setInterpolator(new DecelerateInterpolator())
+            .withEndAction(() -> ((ViewGroup) v.getParent()).removeView(v)).start();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (splash != null) buildSplash(false);   // 开屏期间旋转：换成对应方向的版式
+    }
+
+    // =================== 其他 ===================
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
@@ -345,9 +450,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (splash != null) return;
         if (showingError) {
-            showingError = false;
-            web.loadUrl(HOME);
+            retryNow();
             return;
         }
         if (web.canGoBack()) web.goBack();
@@ -379,10 +484,13 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        // 回到前台时若停在错误页，立刻重试一次
+        if (showingError) retryNow();
     }
 
     @Override
     protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
         if (web != null) {
             web.stopLoading();
             web.destroy();
