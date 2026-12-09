@@ -13,10 +13,12 @@
 <link rel="preload" href="assets/img/gongxing.jpg" as="image">
 <link rel="preload" href="assets/img/dream.jpg" as="image">
 <link rel="preload" href="assets/fonts/qs-serif-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/qs-motto.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:"QS Serif";src:url(assets/fonts/qs-serif-500.woff2) format("woff2");font-weight:400 500;font-display:swap}
 @font-face{font-family:"QS Serif";src:url(assets/fonts/qs-serif-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
 @font-face{font-family:"QS Serif";src:url(assets/fonts/qs-serif-900.woff2) format("woff2");font-weight:800 900;font-display:swap}
+@font-face{font-family:"QS Motto";src:url(assets/fonts/qs-motto.woff2) format("woff2");font-display:swap}
 
 :root{
   --tan:#C9A46C;        /* 主题色：浅棕黄 */
@@ -141,6 +143,14 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .emblem .nd{transform-box:fill-box;transform-origin:center;transform:scale(0)}
 .page.is-shown .emblem .nd{transform:scale(1);transition:transform .8s var(--ease-out);transition-delay:calc(var(--k) * 90ms + 900ms)}
 
+.hero .motto{margin-top:clamp(14px,2.2vh,24px);display:flex;align-items:center;justify-content:center;gap:clamp(12px,1.4vw,20px);
+  font-family:"QS Motto","STKaiti","KaiTi",serif;font-weight:400;font-size:clamp(24px,2.3vw,34px);line-height:1.2;letter-spacing:.1em;color:var(--tan-deep)}
+.hero .motto span{background:linear-gradient(180deg,#B48A52 0%,#8A6534 60%,#6E4F28 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))}
+.hero .motto i{flex:none;width:5px;height:5px;transform:rotate(45deg);background:var(--tan);opacity:.75}
+.hero .motto::before,.hero .motto::after{content:"";width:clamp(26px,4vw,64px);height:1px;background:linear-gradient(90deg,transparent,rgba(154,116,66,.55))}
+.hero .motto::after{transform:scaleX(-1)}
+
 /* ---------- 功能页 ---------- */
 .feat{background:
   radial-gradient(50% 60% at 22% 55%,rgba(228,204,159,.55),transparent 70%),
@@ -197,6 +207,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .qa h3{display:flex;gap:10px;align-items:baseline;font-weight:900;font-size:16.5px;line-height:1.5}
 .qa h3 b{flex:none;font-size:12px;color:var(--tan-deep);letter-spacing:.08em}
 .qa p{margin-top:8px;font-weight:500;font-size:14px;line-height:1.85;color:var(--ink-2)}
+.qa article:last-child:nth-child(odd){grid-column:1/-1}
 
 /* ---------- 最后一页 ---------- */
 .final .bg{background-image:url(assets/img/dream.jpg);background-position:center 70%}
@@ -223,7 +234,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .credits .sep{opacity:.35}
 
 /* ---------- 跳转提示弹窗 ---------- */
-.modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;visibility:hidden;pointer-events:none}
+.modal{position:fixed;inset:0;z-index:100;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:20px;visibility:hidden;pointer-events:none}
 .modal.open{visibility:visible;pointer-events:auto}
 .modal .mask{position:absolute;inset:0;background:rgba(42,31,20,.42);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;transition:opacity .5s var(--ease-out)}
 .modal.open .mask{opacity:1}
@@ -242,6 +253,19 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .modal .x{position:absolute;right:16px;top:16px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(90,71,50,.08);cursor:pointer;color:var(--ink-2);
   display:grid;place-items:center;transition:background .3s}
 .modal .x:hover{background:rgba(90,71,50,.16)}
+.modal .lg-ic{width:54px;height:54px;border-radius:16px;margin:0 auto;display:grid;place-items:center;background:linear-gradient(160deg,#3A2B1B,#241A10);
+  color:var(--tan-light);box-shadow:0 12px 24px -10px rgba(42,31,20,.6)}
+.modal .lg-ic svg{width:26px;height:26px}
+.modal .alt{margin-top:16px;border:0;background:none;padding:4px 8px;font:inherit;font-weight:500;font-size:12px;letter-spacing:.06em;color:var(--ink-3);
+  cursor:pointer;opacity:.75;transition:opacity .3s,color .3s}
+.modal .alt:hover{opacity:1;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+.modal .link{margin:18px auto 0;max-width:340px;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;border-radius:999px;
+  background:rgba(255,255,255,.7);border:1px solid rgba(154,116,66,.3)}
+.modal .link code{flex:1;min-width:0;text-align:left;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:all;-webkit-user-select:all}
+.modal .link .btn{--h:36px;padding:0 16px;font-size:13px;flex:none}
+.modal .tip{margin-top:12px;font-weight:500;font-size:12.5px;line-height:1.8;color:var(--ink-3)}
+.modal .row.one .btn{flex:0 1 220px}
 
 /* ---------- 响应式 ---------- */
 @media (max-width:900px){
@@ -272,6 +296,9 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   .counter{display:none}
   .hero h1 .b{font-size:12.4vw;white-space:nowrap}
   .hero h1 .s{font-size:24px}
+  .hero .motto{font-size:22px;gap:9px;letter-spacing:.06em}
+  .hero .motto::before,.hero .motto::after{width:18px}
+  .qa article:last-child:nth-child(odd){grid-column:auto}
   .topbar .btn{--h:38px;font-size:13px;padding:0 16px}
   .brand small{display:none}
 }
@@ -306,7 +333,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
     <svg viewBox="0 0 64 64"><use href="#logo"/></svg>
     <span>QSNACL 总部<small>HEADQUARTERS</small></span>
   </a>
-  <a class="btn btn-primary" href="https://4ksgnmykjwhx3.doubaoapps.com/app/app_17kemez3sz1" target="_blank" rel="noopener">进入社区
+  <a class="btn btn-primary" href="https://4ksgnmykjwhx3.doubaoapps.com/spark/app/app_17hhnb1mw5u/runtime/api/v1/storage/object/bucket_aadk5x4yysilw/1884098053598506.apk" data-gate>进入社区
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
 </header>
 
@@ -333,9 +360,10 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
       <span class="ln s" style="--d:1"><span>欢迎加入</span></span>
       <span class="ln b" style="--d:2"><span>QSNACL <em>总部</em></span></span>
     </h1>
+    <div class="motto" data-r style="--d:4" aria-label="博学，静思，笃行，致远"><span>博学</span><i></i><span>静思</span><i></i><span>笃行</span><i></i><span>致远</span></div>
     <p class="lead" data-r style="--d:5">把难题摊开，把思路讲透。<br>一群人，一起往前走。</p>
     <div class="actions" data-r style="--d:7">
-      <a class="btn btn-primary" href="https://4ksgnmykjwhx3.doubaoapps.com/app/app_17kemez3sz1" target="_blank" rel="noopener">进入社区
+      <a class="btn btn-primary" href="https://4ksgnmykjwhx3.doubaoapps.com/spark/app/app_17hhnb1mw5u/runtime/api/v1/storage/object/bucket_aadk5x4yysilw/1884098053598506.apk" data-gate>进入社区
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
       <button class="btn btn-ghost" data-next>了解更多</button>
     </div>
@@ -666,6 +694,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
       <article data-r style="--d:6"><h3><b>04</b>上传的图片怎么变模糊了？</h3><p>服务器空间有限，图片会被自动压缩以节省存储，这是正常现象。</p></article>
       <article data-r style="--d:7"><h3><b>05</b>怎样成为管理员？</h3><p>向现任管理员提出申请即可，审核通过后开通权限。</p></article>
       <article data-r style="--d:8"><h3><b>06</b>支持哪些登录方式？</h3><p>目前仅支持飞书账号登录，登录接口由飞书提供。</p></article>
+      <article data-r style="--d:9"><h3><b>07</b>私信发不出去？</h3><p>最常见的原因是对方已将你拉黑，此时消息无法送达。若确认并非如此，请联系管理员协助排查。</p></article>
     </div>
   </div>
 </section>
@@ -678,7 +707,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
     <h2><span class="ln" style="--d:1"><span><em>梦</em>开始的地方</span></span></h2>
     <p class="lead" data-r style="--d:3">准备好了吗？位置已经给你留好了。</p>
     <div class="cta" data-r style="--d:5">
-      <a class="btn btn-primary" href="https://4ksgnmykjwhx3.doubaoapps.com/app/app_17kemez3sz1" target="_blank" rel="noopener"><span class="ring"></span>立即加入
+      <a class="btn btn-primary" href="https://4ksgnmykjwhx3.doubaoapps.com/spark/app/app_17hhnb1mw5u/runtime/api/v1/storage/object/bucket_aadk5x4yysilw/1884098053598506.apk" data-gate><span class="ring"></span>立即加入
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
       <div class="note"><strong>仅限内部使用</strong>为避免浪费您的时间，注册前请先确认已获得邀请码。登录接口由飞书提供。</div>
     </div>
@@ -706,8 +735,41 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
     <p>为避免浪费您的时间，<br>注册前请先确认<b>已获得邀请码</b>。<br>登录接口由飞书提供。</p>
     <div class="row">
       <button class="btn btn-ghost" data-close>我再想想</button>
-      <a class="btn btn-primary" id="gateGo" href="https://4ksgnmykjwhx3.doubaoapps.com/app/app_17kemez3sz1" target="_blank" rel="noopener">已有邀请码，继续
+      <a class="btn btn-primary" id="gateGo" href="https://4ksgnmykjwhx3.doubaoapps.com/spark/app/app_17hhnb1mw5u/runtime/api/v1/storage/object/bucket_aadk5x4yysilw/1884098053598506.apk">下载 APK
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg></a>
+    </div>
+    <button class="alt" id="toWeb" type="button">不想下载？先进入网页版</button>
+  </div>
+</div>
+
+<div class="modal" id="webWarn" role="dialog" aria-modal="true" aria-labelledby="webTitle">
+  <div class="mask" data-close></div>
+  <div class="box">
+    <button class="x" data-close aria-label="关闭"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2 2 12"/></svg></button>
+    <div class="lg-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21.5 20h-19Z"/><path d="M12 10v4.5M12 17.2v.1"/></svg></div>
+    <h3 id="webTitle">确定使用网页版？</h3>
+    <div class="tagline">体验提示</div>
+    <p>网页版目前<b>尚不稳定</b>，已知问题较多，<br>界面也未针对浏览器优化。<br>建议优先安装 APP，获得完整体验。</p>
+    <div class="row">
+      <button class="btn btn-ghost" id="backGate" type="button">返回下载</button>
+      <a class="btn btn-primary" id="webGo" href="https://4ksgnmykjwhx3.doubaoapps.com/app/app_17kemez3sz1" target="_blank" rel="noopener">仍要进入
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="dlTip" role="dialog" aria-modal="true" aria-labelledby="dlTitle">
+  <div class="mask" data-close></div>
+  <div class="box">
+    <button class="x" data-close aria-label="关闭"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2 2 12"/></svg></button>
+    <div class="lg-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg></div>
+    <h3 id="dlTitle">已尝试开始下载</h3>
+    <div class="tagline">下载提示</div>
+    <p id="dlText">若稍后仍无反应，<br>请检查本页是否在<b>微信内</b>打开。<br>微信会拦截安装包下载，<br>请复制下方链接到浏览器中打开，<br>再点击「下载 APK」。</p>
+    <div class="link"><code id="siteUrl">https://qsnacl.pages.dev/</code><button class="btn btn-primary" id="copyBtn" type="button">复制</button></div>
+    <div class="tip">也可点击微信右上角「···」，选择「在浏览器打开」。</div>
+    <div class="row one">
+      <button class="btn btn-ghost" data-close>我知道了</button>
     </div>
   </div>
 </div>
@@ -724,18 +786,48 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   const DUR = matchMedia('(prefers-reduced-motion: reduce)').matches ? 10 : 1150;
   let idx = 0, busy = false, modalOpen = false;
 
-  // 跳转提示弹窗：所有指向社区的链接先弹出提示
-  const LINK = 'https://4ksgnmykjwhx3.doubaoapps.com/app/app_17kemez3sz1';
-  const gate = document.getElementById('gate');
-  const gateGo = document.getElementById('gateGo');
-  function openGate() { modalOpen = true; gate.classList.add('open'); setTimeout(() => gateGo.focus({ preventScroll: true }), 50); }
-  function closeGate() { modalOpen = false; gate.classList.remove('open'); }
-  document.querySelectorAll(`a[href="${LINK}"]`).forEach(a => {
+  // 入口弹窗：所有入口先弹出提示，确认后下载 APK；也可改用网页版
+  const $ = id => document.getElementById(id);
+  const gate = $('gate'), webWarn = $('webWarn'), dlTip = $('dlTip'), gateGo = $('gateGo');
+  const inWeChat = /MicroMessenger/i.test(navigator.userAgent);
+  let openEl = null;
+  function openModal(el, focus) {
+    if (openEl && openEl !== el) openEl.classList.remove('open');
+    openEl = el; modalOpen = true; el.classList.add('open');
+    if (focus) setTimeout(() => focus.focus({ preventScroll: true }), 60);
+  }
+  function closeGate() { if (openEl) openEl.classList.remove('open'); openEl = null; modalOpen = false; }
+  document.querySelectorAll('a[data-gate]').forEach(a => {
     if (a === gateGo) return;
-    a.addEventListener('click', e => { e.preventDefault(); openGate(); });
+    a.addEventListener('click', e => { e.preventDefault(); openModal(gate, gateGo); });
   });
-  gate.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeGate));
-  gateGo.addEventListener('click', () => setTimeout(closeGate, 150));
+  document.querySelectorAll('.modal [data-close]').forEach(el => el.addEventListener('click', closeGate));
+  $('toWeb').addEventListener('click', () => openModal(webWarn, $('backGate')));
+  $('backGate').addEventListener('click', () => openModal(gate, gateGo));
+  $('webGo').addEventListener('click', () => setTimeout(closeGate, 150));
+  if (inWeChat) {
+    $('dlTitle').textContent = '请在浏览器中下载';
+    $('dlText').innerHTML = '检测到本页在<b>微信内</b>打开，<br>微信会拦截安装包下载。<br>请复制下方链接到浏览器中打开，<br>再点击「下载 APK」。';
+  }
+  gateGo.addEventListener('click', e => {
+    if (inWeChat) e.preventDefault();            // 微信内直接给出指引，避免跳到拦截页
+    setTimeout(() => openModal(dlTip, $('copyBtn')), inWeChat ? 0 : 400);
+  });
+  const copyBtn = $('copyBtn');
+  copyBtn.addEventListener('click', async () => {
+    const text = $('siteUrl').textContent.trim();
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {
+      const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', '');
+      t.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(t);
+      t.select(); t.setSelectionRange(0, text.length);
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      t.remove();
+    }
+    if (!ok) { const r = document.createRange(); r.selectNodeContents($('siteUrl')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    copyBtn.textContent = ok ? '已复制' : '请长按复制';
+    clearTimeout(copyBtn._t); copyBtn._t = setTimeout(() => copyBtn.textContent = '复制', 2200);
+  });
 
   document.querySelector('.counter .tot').textContent = String(N).padStart(2, '0');
   pages.forEach((p, i) => {
