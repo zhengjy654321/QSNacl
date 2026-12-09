@@ -143,11 +143,11 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .emblem .nd{transform-box:fill-box;transform-origin:center;transform:scale(0)}
 .page.is-shown .emblem .nd{transform:scale(1);transition:transform .8s var(--ease-out);transition-delay:calc(var(--k) * 90ms + 900ms)}
 
-.hero .motto{margin-top:clamp(14px,2.2vh,24px);display:flex;align-items:center;justify-content:center;gap:clamp(12px,1.4vw,20px);
-  font-family:"QS Motto","STKaiti","KaiTi",serif;font-weight:400;font-size:clamp(24px,2.3vw,34px);line-height:1.2;letter-spacing:.1em;color:var(--tan-deep)}
-.hero .motto span{background:linear-gradient(180deg,#B48A52 0%,#8A6534 60%,#6E4F28 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+.hero .motto{margin-top:clamp(14px,2.4vh,28px);display:flex;align-items:center;justify-content:center;gap:clamp(14px,1.8vw,28px);
+  font-family:"QS Motto","STKaiti","KaiTi",serif;font-weight:400;font-size:clamp(34px,min(4vw,6vh),60px);line-height:1.15;letter-spacing:.08em;color:var(--tan-deep)}
+.hero .motto span{white-space:nowrap;background:linear-gradient(180deg,#B48A52 0%,#8A6534 60%,#6E4F28 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))}
-.hero .motto i{flex:none;width:5px;height:5px;transform:rotate(45deg);background:var(--tan);opacity:.75}
+.hero .motto i{flex:none;width:7px;height:7px;transform:rotate(45deg);background:var(--tan);opacity:.75}
 .hero .motto::before,.hero .motto::after{content:"";width:clamp(26px,4vw,64px);height:1px;background:linear-gradient(90deg,transparent,rgba(154,116,66,.55))}
 .hero .motto::after{transform:scaleX(-1)}
 
@@ -296,8 +296,9 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   .counter{display:none}
   .hero h1 .b{font-size:12.4vw;white-space:nowrap}
   .hero h1 .s{font-size:24px}
-  .hero .motto{font-size:22px;gap:9px;letter-spacing:.06em}
-  .hero .motto::before,.hero .motto::after{width:18px}
+  .hero .motto{font-size:min(31px,7.4vw);gap:10px;letter-spacing:.04em}
+  .hero .motto i{width:5px;height:5px}
+  .hero .motto::before,.hero .motto::after{display:none}
   .qa article:last-child:nth-child(odd){grid-column:auto}
   .topbar .btn{--h:38px;font-size:13px;padding:0 16px}
   .brand small{display:none}
