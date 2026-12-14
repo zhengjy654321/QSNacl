@@ -79,11 +79,28 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .counter .bar i{position:absolute;inset:0;background:var(--tan-deep);transform-origin:left;transform:scaleX(var(--p,0));transition:transform 1s var(--ease)}
 .counter .cur{display:inline-block;min-width:1.4em;color:var(--ink)}
 
-.hint{position:fixed;z-index:50;left:50%;bottom:calc(var(--cr,44px) + 2px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;
-  font-weight:700;font-size:12px;letter-spacing:.4em;color:var(--ink-2);text-indent:.4em;cursor:pointer;transition:opacity .6s,transform .6s var(--ease-out)}
-.hint .mouse{width:22px;height:34px;border:1.6px solid rgba(90,71,50,.55);border-radius:12px;position:relative}
-.hint .mouse::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:7px;margin-left:-1.5px;border-radius:2px;background:var(--tan-deep);animation:wheel 1.8s var(--ease-out) infinite}
-@keyframes wheel{0%{opacity:0;transform:translateY(8px)}30%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+.hint{position:fixed;z-index:50;left:50%;bottom:calc(var(--cr,44px) + 6px);transform:translateX(-50%);cursor:pointer;
+  transition:opacity .6s,transform .6s var(--ease-out);-webkit-tap-highlight-color:transparent}
+.hint .pill{position:relative;display:flex;align-items:center;gap:12px;height:44px;padding:0 16px 0 14px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(253,250,243,.92),rgba(244,233,212,.92));border:1px solid rgba(154,116,66,.4);
+  box-shadow:0 14px 30px -14px rgba(42,31,20,.55),inset 0 1px 0 #fff;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  font-weight:900;font-size:13px;letter-spacing:.28em;color:var(--ink);white-space:nowrap;animation:hintBob 2.4s ease-in-out infinite;
+  transition:box-shadow .4s,background .4s}
+.hint .pill::before{content:"";position:absolute;inset:-1px;border-radius:inherit;border:1.5px solid rgba(201,164,108,.85);animation:hintRing 2.4s var(--ease-out) infinite;pointer-events:none}
+.hint:hover .pill{background:linear-gradient(180deg,#fff,#F6EBD6);box-shadow:0 18px 36px -14px rgba(42,31,20,.65),inset 0 1px 0 #fff}
+.hint .txt{margin-right:-.28em}
+.hint .txt b{font-weight:900;color:var(--tan-deep)}
+.hint .mouse{flex:none;width:18px;height:28px;border:1.8px solid var(--ink-2);border-radius:10px;position:relative}
+.hint .mouse::after{content:"";position:absolute;left:50%;top:5px;width:3px;height:6px;margin-left:-1.5px;border-radius:2px;background:var(--tan-deep);animation:wheel 1.6s var(--ease-out) infinite}
+@keyframes wheel{0%{opacity:0;transform:translateY(8px)}30%{opacity:1}100%{opacity:0;transform:translateY(-4px)}}
+.hint .chev{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#D8B67F,var(--tan) 55%,#B88F55);
+  box-shadow:0 6px 14px -6px rgba(154,116,66,.9)}
+.hint .chev svg{width:14px;height:20px;overflow:visible}
+.hint .chev path{fill:none;stroke:#2A1F14;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:chevUp 1.6s var(--ease-out) infinite}
+.hint .chev path:nth-child(2){animation-delay:.2s}
+@keyframes chevUp{0%{opacity:.3;transform:translateY(4px)}40%{opacity:1}100%{opacity:.3;transform:translateY(-4px)}}
+@keyframes hintBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes hintRing{0%{opacity:.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.12,1.45)}}
 .hint.hide{opacity:0;transform:translate(-50%,12px);pointer-events:none}
 
 /* ---------- 页面与过渡 ---------- */
@@ -284,7 +301,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 /* ---------- 响应式 ---------- */
 @media (max-width:900px){
   .dots{display:none}
-  .split{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:78px 24px calc(36px + var(--cr,44px));align-items:stretch}
+  .split{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:78px 24px calc(54px + var(--cr,44px));align-items:stretch}
   .art{max-height:none;min-height:0}
   .art svg{max-width:420px}
   .copy{max-width:none}
@@ -294,7 +311,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   .copy p{margin-top:10px;font-size:14px;line-height:1.85}
   .copy ul{display:none}
   .feat .big-no{font-size:56vw;bottom:auto;top:8vh;right:-4vw}
-  .faq .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:18px;padding:84px 18px calc(44px + var(--cr,44px));align-items:start}
+  .faq .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:18px;padding:84px 18px calc(56px + var(--cr,44px));align-items:start}
   .faq h2{font-size:32px;margin-top:10px}
   .faq .side p{display:none}
   .qa{grid-template-columns:1fr;gap:10px}
@@ -308,8 +325,10 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   .credits .track{display:flex;width:max-content;animation:crMarquee 40s linear infinite}
   .credits .set,.credits .cp{display:flex;gap:0 12px;padding-right:12px}
   .credits span b{margin-right:4px}
-  .hint{bottom:calc(var(--cr,44px) + 2px);font-size:11px}
+  .hint .pill{height:38px;gap:10px;padding:0 12px 0 16px;font-size:12px;letter-spacing:.22em}
+  .hint .txt{margin-right:-.22em}
   .hint .mouse{display:none}
+  .hint .chev{width:24px;height:24px}
   .counter{display:none}
   .hero h1 .b{font-size:12.4vw;white-space:nowrap}
   .hero h1 .s{font-size:24px}
@@ -328,7 +347,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   .hero p.lead{margin-top:12px;line-height:1.75}
   .hero .actions{margin-top:22px}
   .hero .ai-badge{margin-top:14px}
-  .hint .mouse{display:none}
+  .hero .lead br{display:inline}
 }
 @media (max-width:900px) and (max-height:700px){ .copy p{display:none} }
 @media (prefers-reduced-motion:reduce){:root{--dur:.01s}}
@@ -367,7 +386,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 
 <nav class="dots" aria-label="页面导航"></nav>
 <div class="counter" aria-hidden="true"><span class="cur">01</span><span class="bar"><i></i></span><span class="tot">07</span></div>
-<div class="hint" role="button" aria-label="下一页"><span class="mouse"></span>向上滑动 · 继续探索</div>
+<div class="hint" role="button" aria-label="下一页"><div class="pill"><span class="mouse"></span><span class="txt"><b>向上滑动</b> · 继续探索</span><span class="chev"><svg viewBox="0 0 14 20"><path d="M2 9l5-5 5 5"/><path d="M2 16l5-5 5 5"/></svg></span></div></div>
 
 <main id="deck">
 
