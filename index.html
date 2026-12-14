@@ -73,13 +73,13 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   font:700 12px/1 "QS Serif",serif;letter-spacing:.12em;color:var(--ink-2);transition:all .4s var(--ease-out);pointer-events:none}
 .dots button:hover::after{opacity:1;transform:translate(0,-50%)}
 .dots button.on{background:var(--tan);border-color:var(--tan);height:28px;border-radius:6px}
-.counter{position:fixed;z-index:50;left:clamp(18px,4vw,56px);bottom:clamp(18px,3vw,34px);font-weight:900;font-size:13px;letter-spacing:.2em;color:var(--ink-2);
+.counter{position:fixed;z-index:50;left:clamp(18px,4vw,56px);bottom:calc(var(--cr,44px) + 6px);font-weight:900;font-size:13px;letter-spacing:.2em;color:var(--ink-2);
   display:flex;align-items:center;gap:12px}
 .counter .bar{width:72px;height:2px;background:rgba(90,71,50,.18);position:relative;overflow:hidden;border-radius:2px}
 .counter .bar i{position:absolute;inset:0;background:var(--tan-deep);transform-origin:left;transform:scaleX(var(--p,0));transition:transform 1s var(--ease)}
 .counter .cur{display:inline-block;min-width:1.4em;color:var(--ink)}
 
-.hint{position:fixed;z-index:50;left:50%;bottom:clamp(16px,3vw,30px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;
+.hint{position:fixed;z-index:50;left:50%;bottom:calc(var(--cr,44px) + 2px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;
   font-weight:700;font-size:12px;letter-spacing:.4em;color:var(--ink-2);text-indent:.4em;cursor:pointer;transition:opacity .6s,transform .6s var(--ease-out)}
 .hint .mouse{width:22px;height:34px;border:1.6px solid rgba(90,71,50,.55);border-radius:12px;position:relative}
 .hint .mouse::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:7px;margin-left:-1.5px;border-radius:2px;background:var(--tan-deep);animation:wheel 1.8s var(--ease-out) infinite}
@@ -126,7 +126,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   background:
     radial-gradient(60% 55% at 50% 48%,rgba(250,244,233,.80) 0%,rgba(250,244,233,.55) 55%,rgba(250,244,233,.25) 100%),
     linear-gradient(180deg,rgba(246,239,226,.70) 0%,rgba(246,239,226,.30) 40%,rgba(246,239,226,.45) 70%,rgba(246,239,226,.92) 100%)}
-.center{position:relative;z-index:5;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px}
+.center{position:relative;z-index:5;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px var(--cr,44px)}
 .eyebrow{display:inline-flex;align-items:center;gap:12px;font-weight:700;font-size:clamp(11px,.95vw,13px);letter-spacing:.42em;color:var(--tan-deep);text-indent:.42em}
 .eyebrow::before,.eyebrow::after{content:"";width:28px;height:1px;background:currentColor;opacity:.6}
 .hero h1{margin-top:clamp(18px,2.4vh,28px);font-weight:900;line-height:1.08;letter-spacing:.02em}
@@ -151,6 +151,14 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .hero .motto::before,.hero .motto::after{content:"";width:clamp(26px,4vw,64px);height:1px;background:linear-gradient(90deg,transparent,rgba(154,116,66,.55))}
 .hero .motto::after{transform:scaleX(-1)}
 
+.hero .ai-badge{margin-top:clamp(16px,2.6vh,26px);display:inline-flex;align-items:center;gap:10px;padding:7px 16px 7px 13px;border-radius:999px;
+  background:rgba(252,248,240,.7);border:1px solid rgba(154,116,66,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  font-weight:700;font-size:13px;letter-spacing:.16em;color:var(--ink-2);box-shadow:0 10px 24px -16px rgba(42,31,20,.5)}
+.hero .ai-badge b{font-weight:900;color:var(--tan-deep);letter-spacing:.04em;margin:0 .1em 0 -.02em}
+.hero .ai-badge i{position:relative;width:8px;height:8px;border-radius:50%;background:#B8873F}
+.hero .ai-badge i::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid rgba(184,135,63,.6);animation:aiPulse 2.2s var(--ease-out) infinite}
+@keyframes aiPulse{from{transform:scale(.5);opacity:1}to{transform:scale(1.6);opacity:0}}
+
 /* ---------- 功能页 ---------- */
 .feat{background:
   radial-gradient(50% 60% at 22% 55%,rgba(228,204,159,.55),transparent 70%),
@@ -164,7 +172,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .page.is-enter .big-no{animation:noIn 1.8s var(--ease-out) both}
 @keyframes noIn{from{transform:translateY(18%);opacity:0}to{transform:none;opacity:1}}
 .split{position:relative;z-index:5;height:100%;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;
-  gap:clamp(24px,5vw,90px);padding:clamp(80px,10vh,110px) clamp(56px,8vw,140px) clamp(70px,9vh,100px)}
+  gap:clamp(24px,5vw,90px);padding:clamp(80px,10vh,110px) clamp(56px,8vw,140px) calc(clamp(56px,7vh,84px) + var(--cr,44px))}
 .art{position:relative;height:100%;max-height:78vh;display:flex;align-items:center;justify-content:center}
 .art svg{width:100%;height:100%;max-width:620px;overflow:visible}
 .art .phone{transform-box:fill-box;transform-origin:center}
@@ -194,7 +202,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   linear-gradient(90deg,rgba(246,239,226,.90) 0%,rgba(246,239,226,.72) 42%,rgba(246,239,226,.55) 100%),
   linear-gradient(180deg,rgba(246,239,226,.35),rgba(246,239,226,.6))}
 .faq .wrap{position:relative;z-index:5;height:100%;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:clamp(28px,5vw,80px);align-items:center;
-  padding:clamp(86px,11vh,120px) clamp(56px,8vw,140px) clamp(70px,9vh,100px)}
+  padding:clamp(86px,11vh,120px) clamp(56px,8vw,140px) calc(clamp(56px,7vh,84px) + var(--cr,44px))}
 .faq h2{font-weight:900;font-size:clamp(36px,4.4vw,66px);line-height:1.15;margin-top:20px}
 .faq h2 em{font-style:normal;color:var(--tan-deep)}
 .faq .side p{margin-top:20px;font-weight:500;font-size:16px;line-height:2;color:var(--ink-2)}
@@ -213,8 +221,8 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .final .bg{background-image:url(assets/img/dream.jpg);background-position:center 70%}
 .final .veil{position:absolute;inset:0;background:
   radial-gradient(55% 50% at 50% 42%,rgba(250,244,233,.88) 0%,rgba(250,244,233,.66) 60%,rgba(250,244,233,.30) 100%),
-  linear-gradient(180deg,rgba(246,239,226,.72) 0%,rgba(246,239,226,.20) 62%,rgba(42,31,20,.15) 86%,rgba(42,31,20,.55) 100%)}
-.final .center{justify-content:center;padding-bottom:9vh}
+  linear-gradient(180deg,rgba(246,239,226,.72) 0%,rgba(246,239,226,.20) 62%,rgba(246,239,226,.35) 86%,rgba(246,239,226,.6) 100%)}
+.final .center{justify-content:center;padding-bottom:calc(6vh + var(--cr,44px))}
 .final h2{margin-top:20px;font-weight:900;font-size:clamp(44px,7vw,108px);line-height:1.1;letter-spacing:.04em}
 .final h2 em{font-style:normal;background:linear-gradient(180deg,#C79E5F,#8E6A3B);-webkit-background-clip:text;background-clip:text;color:transparent}
 .final .lead{margin-top:18px;font-weight:500;font-size:clamp(15px,1.3vw,18px);letter-spacing:.14em;color:var(--ink-2);line-height:1.9}
@@ -228,10 +236,14 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 .counter{transition:opacity .6s}.counter.hide{opacity:0}
 .cta .note{max-width:300px;padding-left:clamp(16px,2vw,24px);border-left:2px solid var(--tan);font-weight:500;font-size:13px;line-height:1.85;color:var(--ink-2)}
 .cta .note strong{display:block;font-weight:900;font-size:13px;letter-spacing:.24em;color:var(--ink);margin-bottom:4px}
-.credits{position:absolute;z-index:6;left:0;right:0;bottom:0;padding:16px clamp(18px,4vw,56px) calc(14px + env(safe-area-inset-bottom));
-  display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;font-weight:500;font-size:11.5px;letter-spacing:.06em;color:rgba(251,247,239,.82)}
-.credits span b{font-weight:700;color:#F1E4CB;margin-right:6px;opacity:.75}
-.credits .sep{opacity:.35}
+.credits{position:fixed;z-index:40;left:0;right:0;bottom:0;pointer-events:none;padding:22px clamp(18px,4vw,56px) calc(10px + env(safe-area-inset-bottom));
+  display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;font-weight:500;font-size:11px;line-height:1.7;letter-spacing:.03em;color:rgba(90,71,50,.78);
+  background:linear-gradient(180deg,rgba(246,239,226,0) 0%,rgba(246,239,226,.72) 46%,rgba(246,239,226,.9) 100%)}
+.credits span{white-space:nowrap}
+.credits span b{font-weight:700;color:var(--tan-deep);margin-right:5px;opacity:.85}
+.credits .track,.credits .set{display:contents}
+.credits .cp{display:none}
+.credits .sep{opacity:.3}
 
 /* ---------- 跳转提示弹窗 ---------- */
 .modal{position:fixed;inset:0;z-index:100;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:20px;visibility:hidden;pointer-events:none}
@@ -272,8 +284,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
 /* ---------- 响应式 ---------- */
 @media (max-width:900px){
   .dots{display:none}
-  .counter{bottom:auto;top:auto;left:18px;bottom:20px}
-  .split{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:78px 24px 52px;align-items:stretch}
+  .split{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:78px 24px calc(36px + var(--cr,44px));align-items:stretch}
   .art{max-height:none;min-height:0}
   .art svg{max-width:420px}
   .copy{max-width:none}
@@ -283,7 +294,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   .copy p{margin-top:10px;font-size:14px;line-height:1.85}
   .copy ul{display:none}
   .feat .big-no{font-size:56vw;bottom:auto;top:8vh;right:-4vw}
-  .faq .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:18px;padding:84px 18px 64px;align-items:start}
+  .faq .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:18px;padding:84px 18px calc(44px + var(--cr,44px));align-items:start}
   .faq h2{font-size:32px;margin-top:10px}
   .faq .side p{display:none}
   .qa{grid-template-columns:1fr;gap:10px}
@@ -291,9 +302,13 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   .qa h3{font-size:15px}.qa p{font-size:13px;line-height:1.75}
   .cta{flex-direction:column;text-align:center;gap:18px}
   .cta .note{border-left:0;padding-left:0;border-top:1px solid rgba(154,116,66,.4);padding-top:14px;max-width:320px}
-  .final .center{padding-bottom:16vh}
-  .credits{font-size:10.5px;gap:2px 12px}
-  .hint{bottom:16px;font-size:11px}
+  .final .center{padding-bottom:calc(9vh + var(--cr,44px))}
+  .credits{display:block;overflow:hidden;font-size:10.5px;padding:16px 0 calc(8px + env(safe-area-inset-bottom));
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+  .credits .track{display:flex;width:max-content;animation:crMarquee 40s linear infinite}
+  .credits .set,.credits .cp{display:flex;gap:0 12px;padding-right:12px}
+  .credits span b{margin-right:4px}
+  .hint{bottom:calc(var(--cr,44px) + 2px);font-size:11px}
   .hint .mouse{display:none}
   .counter{display:none}
   .hero h1 .b{font-size:12.4vw;white-space:nowrap}
@@ -304,6 +319,16 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
   .qa article:last-child:nth-child(odd){grid-column:auto}
   .topbar .btn{--h:38px;font-size:13px;padding:0 16px}
   .brand small{display:none}
+}
+@keyframes crMarquee{to{transform:translateX(-50%)}}
+@media (min-width:901px) and (max-height:860px){
+  .hero .emblem{width:clamp(52px,7vh,72px);margin-bottom:10px}
+  .hero h1{margin-top:12px}
+  .hero .motto{margin-top:10px}
+  .hero p.lead{margin-top:12px;line-height:1.75}
+  .hero .actions{margin-top:22px}
+  .hero .ai-badge{margin-top:14px}
+  .hint .mouse{display:none}
 }
 @media (max-width:900px) and (max-height:700px){ .copy p{display:none} }
 @media (prefers-reduced-motion:reduce){:root{--dur:.01s}}
@@ -370,6 +395,7 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
       <button class="btn btn-ghost" data-next>了解更多</button>
     </div>
+    <div class="ai-badge" data-r style="--d:9"><i></i>本部已接入<b>AI</b>答疑</div>
   </div>
 </section>
 
@@ -715,18 +741,19 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
       <div class="note"><strong>仅限内部使用</strong>为避免浪费您的时间，注册前请先确认已获得邀请码。登录接口由飞书提供。</div>
     </div>
   </div>
-  <footer class="credits" data-r style="--d:8">
-    <span><b>服务器</b>字节妙搭</span><span class="sep">/</span>
-    <span><b>项目落地</b>豆包 AI</span><span class="sep">/</span>
-    <span><b>UI 设计</b>Claude Opus</span><span class="sep">/</span>
-    <span><b>主页设计</b>Claude Opus</span><span class="sep">/</span>
-    <span><b>项目部署</b>ChatGPT Astra</span><span class="sep">/</span>
-    <span><b>主页素材</b>Bilibili · Mini4瞰世界</span><span class="sep">/</span>
-    <span><b>部署地址</b>Cloudflare Pages · GitHub Pages</span>
-  </footer>
 </section>
 
 </main>
+
+  <footer class="credits" id="credits">
+  <span><b>服务器</b>字节妙搭</span><span class="sep">/</span>
+  <span><b>项目落地</b>豆包 AI</span><span class="sep">/</span>
+  <span><b>UI 设计</b>Claude Opus</span><span class="sep">/</span>
+  <span><b>主页设计</b>Claude Opus</span><span class="sep">/</span>
+  <span><b>项目部署</b>ChatGPT Astra</span><span class="sep">/</span>
+  <span><b>主页素材</b>Bilibili · Mini4瞰世界</span><span class="sep">/</span>
+  <span><b>部署地址</b>Cloudflare Pages · GitHub Pages</span>
+</footer>
 
 <div class="modal" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
   <div class="mask" data-close></div>
@@ -832,6 +859,16 @@ svg text{font-family:"QS Serif","Noto Serif SC",serif}
     copyBtn.textContent = ok ? '已复制' : '请长按复制';
     clearTimeout(copyBtn._t); copyBtn._t = setTimeout(() => copyBtn.textContent = '复制', 2200);
   });
+
+  const credits = document.getElementById('credits');
+  { // 鸣谢栏：桌面居中一行；手机端无缝横向滚动（复制一份内容）
+    const set = document.createElement('div'); set.className = 'set';
+    while (credits.firstChild) set.appendChild(credits.firstChild);
+    const cp = set.cloneNode(true); cp.classList.add('cp'); cp.setAttribute('aria-hidden', 'true');
+    const tr = document.createElement('div'); tr.className = 'track'; tr.append(set, cp); credits.appendChild(tr);
+  }
+  const setCr = () => document.documentElement.style.setProperty('--cr', credits.offsetHeight + 'px');
+  setCr(); if (window.ResizeObserver) new ResizeObserver(setCr).observe(credits); else addEventListener('resize', setCr);
 
   document.querySelector('.counter .tot').textContent = String(N).padStart(2, '0');
   pages.forEach((p, i) => {
